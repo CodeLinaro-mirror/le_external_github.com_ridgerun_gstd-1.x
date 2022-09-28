@@ -38,6 +38,7 @@ libgstd_@GSTD_API_VERSION@_la_SOURCES =             \
              gstd_no_reader.c                       \
              gstd_no_updater.c                      \
              gstd_object.c                          \
+             gstd_pad.c                             \
              gstd_parser.c                          \
              gstd_pipeline.c                        \
              gstd_pipeline_bus.c                    \
@@ -108,6 +109,7 @@ noinst_HEADERS =                                   \
              gstd_no_reader.h                      \
              gstd_no_updater.h                     \
              gstd_parser.h                         \
+             gstd_pad.h                            \
              gstd_pipeline.h                       \
              gstd_pipeline_bus.h                   \
              gstd_pipeline_creator.h               \

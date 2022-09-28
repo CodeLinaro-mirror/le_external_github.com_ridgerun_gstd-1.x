@@ -156,6 +156,9 @@ static GstdClientCmd cmds[] = {
   {"element_get", gstd_client_cmd_socket,
         "Queries a property in an element of a given pipeline",
       "element_get <pipe> <element> <property>"},
+  {"add_probe", gstd_client_cmd_socket,
+      "Adds probe for a pad in an element of a given pipeline",
+      "add_probe <pipe> <element> <pad> <probe_type> <socket_path>"},
 
   {"list_pipelines", gstd_client_cmd_socket, "List the existing pipelines",
       "list_pipelines"},

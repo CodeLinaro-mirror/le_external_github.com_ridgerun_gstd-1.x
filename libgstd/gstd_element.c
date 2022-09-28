@@ -1,6 +1,7 @@
 /*
  * GStreamer Daemon - Gst Launch under steroids
  * Copyright (c) 2015-2017 Ridgerun, LLC (http://www.ridgerun.com)
+ * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
  * 
  * This program is free software; you can redistribute it and/or
  * modify it under the terms of the GNU General Public License
@@ -42,6 +43,7 @@
 #include "gstd_property_string.h"
 #include "gstd_signal.h"
 #include "gstd_signal_list.h"
+#include "gstd_pad.h"
 
 enum
 {
@@ -50,6 +52,7 @@ enum
   PROP_PROPERTIES,
   PROP_SIGNALS,
   PROP_ACTIONS,
+  PROP_PADS,
   N_PROPERTIES                  // NOT A PROPERTY
 };
 
@@ -93,6 +96,11 @@ struct _GstdElement
    * The actions held by the element
    */
   GstdList *element_actions;
+
+  /*
+   * The pads held by the elements
+   */
+  GstdList *element_pads;
 };
 
 struct _GstdElementClass
@@ -118,6 +126,7 @@ void gstd_element_signals_to_string (GstdElement * self,
 void gstd_element_actions_to_string (GstdElement * self,
     GstdIFormatter * formatter);
 static GstdReturnCode gstd_element_fill_properties (GstdElement * self);
+static GstdReturnCode gstd_element_fill_pads(GstdElement *self);
 static GstdReturnCode gstd_element_fill_signals_and_actions (GstdElement *
     self);
 static GType gstd_element_property_get_type (GType g_type);
@@ -167,7 +176,14 @@ gstd_element_class_init (GstdElementClass * klass)
       GSTD_TYPE_LIST,
       G_PARAM_READABLE | G_PARAM_STATIC_STRINGS | GSTD_PARAM_READ);
 
-  g_object_class_install_properties (object_class, N_PROPERTIES, properties);
+  properties[PROP_PADS] =
+      g_param_spec_object("pads",
+                          "Pads",
+                          "The pads of the element",
+                          GSTD_TYPE_LIST,
+                          G_PARAM_READABLE | G_PARAM_STATIC_STRINGS | GSTD_PARAM_READ);
+
+  g_object_class_install_properties(object_class, N_PROPERTIES, properties);
 
   gstd_object_class->to_string = gstd_element_to_string;
 
@@ -200,6 +216,9 @@ gstd_element_init (GstdElement * self)
       GSTD_LIST (g_object_new (GSTD_TYPE_LIST, "name", "element_actions",
           "node-type", GSTD_TYPE_ACTION, "flags", GSTD_PARAM_READ, NULL));
 
+  self->element_pads =
+      GSTD_LIST(g_object_new(GSTD_TYPE_LIST, "name", "element_pads",
+                             "node-type", GSTD_TYPE_PAD, "flags", GSTD_PARAM_READ, NULL));
   gstd_object_set_reader (GSTD_OBJECT (self->element_properties),
       g_object_new (GSTD_TYPE_LIST_READER, NULL));
 
@@ -209,6 +228,8 @@ gstd_element_init (GstdElement * self)
   gstd_object_set_reader (GSTD_OBJECT (self->element_actions),
       g_object_new (GSTD_TYPE_LIST_READER, NULL));
 
+  gstd_object_set_reader(GSTD_OBJECT(self->element_pads),
+                         g_object_new(GSTD_TYPE_LIST_READER, NULL));
 }
 
 static void
@@ -231,6 +252,7 @@ gstd_element_dispose (GObject * object)
   g_object_unref (self->element_properties);
   g_object_unref (self->element_signals);
   g_object_unref (self->element_actions);
+  g_object_unref (self->element_pads);
 
   G_OBJECT_CLASS (gstd_element_parent_class)->dispose (object);
 }
@@ -265,6 +287,10 @@ gstd_element_get_property (GObject * object,
       GST_DEBUG_OBJECT (self, "Returning actions %p", self->element_actions);
       g_value_set_object (value, self->element_actions);
       break;
+    case PROP_PADS:
+      GST_DEBUG_OBJECT(self, "Returning pads %p", self->element_pads);
+      g_value_set_object(value, self->element_pads);
+      break;
     default:
       /* We don't have any other property... */
       G_OBJECT_WARN_INVALID_PROPERTY_ID (object, property_id, pspec);
@@ -291,6 +317,7 @@ gstd_element_set_property (GObject * object,
           GST_OBJECT_NAME (self->element));
 
       gstd_element_fill_properties (self);
+      gstd_element_fill_pads(self);
       gstd_element_fill_signals_and_actions (self);
       break;
     default:
@@ -589,6 +616,47 @@ gstd_element_fill_properties (GstdElement * self)
   return GSTD_EOK;
 }
 
+static GstdReturnCode
+gstd_element_fill_pads(GstdElement *self)
+{
+  GstIterator *it;
+  gboolean done = FALSE;
+  GstPad *pad;
+  GValue item = G_VALUE_INIT;
+  GstdObject *gstd_object;
+  GParamSpec *pad_spec;
+
+  g_return_val_if_fail(GSTD_IS_ELEMENT(self), GSTD_NULL_ARGUMENT);
+
+  it = gst_element_iterate_src_pads(self->element);
+  while (!done)
+  {
+    switch (gst_iterator_next(it, &item))
+    {
+    case GST_ITERATOR_OK:
+      pad = g_value_get_object(&item);
+      g_print("adding pad with name = %s\n", gst_pad_get_name(pad));
+      pad_spec = g_param_spec_string(gst_pad_get_name(pad), gst_pad_get_name(pad),
+                                     "element pad",
+                                     "pad", G_PARAM_READWRITE);
+      gstd_object = g_object_new(GSTD_TYPE_PAD, "name",
+                                 gst_pad_get_name(pad), "target", self->element, "pspec", pad_spec, NULL);
+      gstd_list_append_child(self->element_pads, gstd_object);
+      g_value_reset(&item);
+      break;
+    case GST_ITERATOR_RESYNC:
+      gst_iterator_resync(it);
+      break;
+    case GST_ITERATOR_ERROR:
+    case GST_ITERATOR_DONE:
+      done = TRUE;
+      break;
+    }
+  }
+  g_value_unset (&item);
+  gst_iterator_free (it);
+  return GSTD_EOK;
+}
 
 static GstdReturnCode
 gstd_element_fill_signals_and_actions (GstdElement * self)

@@ -1,6 +1,7 @@
 /*
  * GStreamer Daemon - Gst Launch under steroids
  * Copyright (c) 2015-2020 Ridgerun, LLC (http://www.ridgerun.com)
+ * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
  *
  * This program is free software; you can redistribute it and/or
  * modify it under the terms of the GNU General Public License
@@ -58,6 +59,8 @@ static GstdReturnCode gstd_parser_pipeline_verbose (GstdSession *, gchar *,
 static GstdReturnCode gstd_parser_element_set (GstdSession *, gchar *,
     gchar *, gchar **);
 static GstdReturnCode gstd_parser_element_get (GstdSession *, gchar *,
+    gchar *, gchar **);
+static GstdReturnCode gstd_parser_add_probe(GstdSession *, gchar *,
     gchar *, gchar **);
 static GstdReturnCode gstd_parser_list_pipelines (GstdSession *, gchar *,
     gchar *, gchar **);
@@ -121,6 +124,7 @@ static GstdCmd cmds[] = {
 
   {"element_set", gstd_parser_element_set},
   {"element_get", gstd_parser_element_get},
+  {"add_probe", gstd_parser_add_probe},
 
   {"list_pipelines", gstd_parser_list_pipelines},
   {"list_elements", gstd_parser_list_elements},
@@ -528,6 +532,34 @@ gstd_parser_element_get (GstdSession * session, gchar * action, gchar * args,
 
   g_free (uri);
   g_strfreev (tokens);
+
+  return ret;
+}
+
+static GstdReturnCode
+gstd_parser_add_probe(GstdSession *session, gchar *action, gchar *args,
+    gchar **response)
+{
+  GstdReturnCode ret;
+  gchar *uri;
+  gchar **tokens;
+
+  g_return_val_if_fail(GSTD_IS_SESSION(session), GSTD_NULL_ARGUMENT);
+  g_return_val_if_fail(args, GSTD_NULL_ARGUMENT);
+  g_return_val_if_fail(response, GSTD_NULL_ARGUMENT);
+
+  tokens = g_strsplit(args, " ", 5);
+  check_argument(tokens[0], GSTD_BAD_COMMAND); // pipeline name
+  check_argument(tokens[1], GSTD_BAD_COMMAND); // element name
+  check_argument(tokens[2], GSTD_BAD_COMMAND); // pad name
+  check_argument(tokens[3], GSTD_BAD_COMMAND); // probe type
+  check_argument(tokens[4], GSTD_BAD_COMMAND); // socket path
+
+  uri = g_strdup_printf("/pipelines/%s/elements/%s/pads/%s %s %s %s", tokens[0], tokens[1], tokens[2], tokens[3], tokens[4]);
+  ret = gstd_parser_parse_raw_cmd(session, (gchar *)"update", uri, response);
+
+  g_free(uri);
+  g_strfreev(tokens);
 
   return ret;
 }
