@@ -1,6 +1,7 @@
 /*
  * GStreamer Daemon - Gst Launch under steroids
  * Copyright (c) 2015-2017 Ridgerun, LLC (http://www.ridgerun.com)
+ * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
  * 
  * This program is free software; you can redistribute it and/or
  * modify it under the terms of the GNU General Public License
@@ -23,6 +24,8 @@
 #include "gstd_pipeline_bus.h"
 #include "gstd_msg_reader.h"
 #include "gstd_msg_type.h"
+#include "gstd_unix.h"
+#include "gstd_bus_msg.h"
 
 enum
 {
@@ -108,6 +111,32 @@ gstd_pipeline_bus_class_init (GstdPipelineBusClass * klass)
       debug_color, "Gstd Pipeline Bus messages category");
 }
 
+static gboolean
+pipeline_bus_callback(GstBus *bus, GstMessage *message, gpointer data)
+{
+  if (async_connection == NULL) {
+    GST_INFO_OBJECT (bus, "No async connection");
+    return TRUE;
+  }
+  GOutputStream *ostream = g_io_stream_get_output_stream(G_IO_STREAM(async_connection));
+  GError *err = NULL;
+  gchar *mesgStr = NULL;
+  GST_INFO_OBJECT (bus, "Received message on the bus");
+  if (message) {
+    GstdBusMsg *dmesg = gstd_bus_msg_factory_make (message);
+    gstd_object_to_string(dmesg, &mesgStr);
+    g_output_stream_write(ostream, mesgStr, strlen(mesgStr), NULL, &err);
+    GST_INFO_OBJECT (bus, "Sent bus message to async channel");
+    if (err != NULL) {
+      g_error("%s", err->message);
+      g_error_free(err);
+    }
+    g_object_unref(dmesg);
+  }
+  g_free (mesgStr);
+  return TRUE;
+}
+
 static void
 gstd_pipeline_bus_init (GstdPipelineBus * self)
 {
@@ -130,6 +159,8 @@ gstd_pipeline_bus_new (GstBus * bus)
 
   self = GSTD_PIPELINE_BUS (g_object_new (GSTD_TYPE_PIPELINE_BUS, NULL));
   self->bus = G_OBJECT (bus);
+  GST_INFO_OBJECT (self, "Creating pipeline bus callback");
+  guint bus_watch_id = gst_bus_add_watch(self->bus, pipeline_bus_callback, NULL);
 
   return self;
 }

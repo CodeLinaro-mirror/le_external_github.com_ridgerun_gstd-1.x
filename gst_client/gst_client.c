@@ -1,6 +1,7 @@
 /*
  * GStreamer Daemon - Gst Launch under steroids
  * Copyright (c) 2015-2020 Ridgerun, LLC (http://www.ridgerun.com)
+ * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
  * 
  * This program is free software; you can redistribute it and/or
  * modify it under the terms of the GNU General Public License
@@ -215,6 +216,9 @@ static GstdClientCmd cmds[] = {
   {"debug_reset", gstd_client_cmd_socket,
         "Enable/Disable debug threshold reset",
       "debug_reset <reset>"},
+  {"async_read", gstd_client_cmd_socket,
+     "Reads async messages",
+     "async_read"},
 
   {NULL}
 };
@@ -581,6 +585,38 @@ gstd_client_process_error (GError * error)
   g_error_free (error);
 }
 
+void read_async_messages(void *ptr)
+{
+  gchar buffer[1024] = "";
+  GError *err = NULL;
+  gint read = 0;
+  gchar * sock_path = (gchar *) ptr;
+  g_print("async message thread\n");
+  GSocketClient *async_client;
+  GSocketAddress *socket_address;
+  async_client = g_socket_client_new ();
+  g_socket_client_set_family (async_client, G_SOCKET_FAMILY_UNIX);
+  socket_address = g_unix_socket_address_new (sock_path);
+
+  GSocketConnection * connection_for_async = g_socket_client_connect (async_client,
+      (GSocketConnectable *) socket_address, NULL, &err);
+  GInputStream *istream = g_io_stream_get_input_stream(G_IO_STREAM(connection_for_async));
+
+  do
+  {
+    read = g_input_stream_read(istream, &buffer, sizeof(buffer), NULL, &err);
+    if (err)
+    {
+      gstd_client_process_error(err);
+    }
+    if (read > 0)
+      g_print("%s\n", buffer);
+  } while (1);
+  g_object_unref (async_client);
+  g_object_unref (socket_address);
+  g_object_unref (connection_for_async);
+}
+
 static gint
 gstd_client_cmd_socket (gchar * name, gchar * arg, GstdClientData * data)
 {
@@ -622,6 +658,17 @@ gstd_client_cmd_socket (gchar * name, gchar * arg, GstdClientData * data)
 
   istream = g_io_stream_get_input_stream (G_IO_STREAM (data->con));
   ostream = g_io_stream_get_output_stream (G_IO_STREAM (data->con));
+  if (!g_ascii_strcasecmp(name, "async_read"))
+  {
+    pthread_t id;
+    pthread_create(&id, NULL, read_async_messages, arg);
+    g_io_stream_close (G_IO_STREAM (data->con), NULL, NULL);
+    g_object_unref (data->con);
+    data->con = NULL;
+    pthread_join(id, NULL);
+    ret = 0;
+    goto out;
+  }
 
   cmd = g_strconcat (name, " ", arg, NULL);
 

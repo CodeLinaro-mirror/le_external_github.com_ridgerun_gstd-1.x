@@ -1,6 +1,7 @@
 /*
  * GStreamer Daemon - Gst Launch under steroids
  * Copyright (c) 2015-2017 Ridgerun, LLC (http://www.ridgerun.com)
+ * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
  * 
  * This program is free software; you can redistribute it and/or
  * modify it under the terms of the GNU General Public License
@@ -93,6 +94,18 @@ gstd_bus_msg_simple_to_string (GstdBusMsg * msg, GstdIFormatter * formatter,
       break;
     default:
       return GSTD_EVENT_ERROR;
+  }
+
+  gstd_iformatter_set_member_name (formatter, "pipeline");
+  if (GST_IS_PIPELINE(GST_MESSAGE_SRC(target))) {
+    gstd_iformatter_set_string_value (formatter, GST_OBJECT_NAME(GST_MESSAGE_SRC(target)));
+  } else {
+    GstObject *parent = GST_OBJECT_PARENT(GST_MESSAGE_SRC(target));
+    if (GST_IS_PIPELINE(parent)) {
+      gstd_iformatter_set_string_value (formatter, GST_OBJECT_NAME(parent));
+    } else {
+      gstd_iformatter_set_string_value (formatter, "");
+    }
   }
 
   gstd_iformatter_set_member_name (formatter, "message");

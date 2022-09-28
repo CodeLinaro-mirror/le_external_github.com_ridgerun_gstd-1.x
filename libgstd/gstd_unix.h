@@ -1,6 +1,7 @@
 /*
  * GStreamer Daemon - Gst Launch under steroids
  * Copyright (c) 2015-2017 Ridgerun, LLC (http://www.ridgerun.com)
+ * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
  *
  * This program is free software; you can redistribute it and/or
  * modify it under the terms of the GNU General Public License
@@ -24,6 +25,7 @@
 G_BEGIN_DECLS
 #define GSTD_UNIX_DEFAULT_BASE_NAME  "gstd_unix_socket"
 #define GSTD_UNIX_DEFAULT_NUM_PORTS  1
+#define GSTD_UNIX_DEFAULT_ASYNC_BASE_NAME  "gstd_async_unix_socket"
 
 #define GSTD_TYPE_UNIX \
   (gstd_unix_get_type())
@@ -41,6 +43,7 @@ typedef struct _GstdUnix GstdUnix;
 typedef struct _GstdUnixClass GstdUnixClass;
 GType gstd_unix_get_type (void);
 
+extern GSocketConnection *async_connection;
 
 G_END_DECLS
 #endif //__GSTD_UNIX_H__
