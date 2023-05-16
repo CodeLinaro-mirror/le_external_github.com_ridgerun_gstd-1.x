@@ -161,6 +161,7 @@ gstd_pipeline_bus_new (GstBus * bus)
   self->bus = G_OBJECT (bus);
   GST_INFO_OBJECT (self, "Creating pipeline bus callback");
   guint bus_watch_id = gst_bus_add_watch(self->bus, pipeline_bus_callback, NULL);
+  gst_object_unref(self->bus);
 
   return self;
 }
@@ -221,6 +222,7 @@ gstd_pipeline_bus_dispose (GObject * object)
   GstdPipelineBus *self = GSTD_PIPELINE_BUS (object);
 
   GST_INFO_OBJECT (self, "Disposing %s pipeline bus", GSTD_OBJECT_NAME (self));
+  gst_bus_remove_watch(self->bus);
 
   g_clear_object (&self->bus);
 
